@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling and moving point through a long paragraph or list is
+  faster: after each command, the check for math at point reuses the
+  math found for font-lock instead of looking through the whole
+  blank-line block again. In a block of 98000 characters, the check
+  took 7.3 ms, 0.006 ms now.
+
 ## [0.25.3] - 2026-11-28
 
 ### Fixed

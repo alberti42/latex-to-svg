@@ -295,6 +295,12 @@ or a detection option changes."
         (should (equal (latex-to-svg-frontend-spans 6 20)
                        '((inline 11 14) (inline 19 22))))
         (should (= calls 1))
+        ;; `--element-at' takes the records from the same cache.
+        (should (equal (latex-to-svg-frontend--math-value
+                        (latex-to-svg-frontend--element-at 12))
+                       "$y$"))
+        (should-not (latex-to-svg-frontend--element-at 8))
+        (should (= calls 1))
         ;; Another block.
         (should (equal (latex-to-svg-frontend-spans 26 27) '((inline 26 29))))
         (should (= calls 2))

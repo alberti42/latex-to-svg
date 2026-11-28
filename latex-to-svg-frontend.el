@@ -1450,13 +1450,14 @@ Defaults to the built-in scanner (`--scan'); a buffer-local
 
 (defun latex-to-svg-frontend--element-at (pos)
   "Return the math record covering POS, or nil.
-Scans only the blank-line-delimited block around POS, so it is cheap
-enough to run on every command (see `--handle-cursor')."
-  (let ((bounds (latex-to-svg-frontend--block-bounds pos)))
-    (seq-find (lambda (m)
-                (and (<= (latex-to-svg-frontend--math-begin m) pos)
-                     (<= pos (latex-to-svg-frontend--math-end m))))
-              (latex-to-svg-frontend--detect (car bounds) (cdr bounds)))))
+Looks only in the blank-line-delimited block around POS, and takes its
+records from `latex-to-svg-frontend--near', which keeps them until the
+text changes: it runs on every command (see `--handle-cursor'), and
+detecting the math of a block of 98000 characters took 7 ms."
+  (seq-find (lambda (m)
+              (and (<= (latex-to-svg-frontend--math-begin m) pos)
+                   (<= pos (latex-to-svg-frontend--math-end m))))
+            (car (latex-to-svg-frontend--near pos pos))))
 
 (defun latex-to-svg-frontend--element-bounds (el)
   "Return (BEG . END) covering EL's source text."
@@ -1477,9 +1478,10 @@ when `latex-to-svg-frontend-detect-references' is on."
    (t 'inline)))
 
 (defvar-local latex-to-svg-frontend--spans-cache nil
-  "The last result of `latex-to-svg-frontend--spans-near', or nil.
-A list (KEY BB BE . SPANS): SPANS were detected in the blocks BB..BE,
-and KEY is `latex-to-svg-frontend--spans-key' then.")
+  "The last result of `latex-to-svg-frontend--near', or nil.
+A list (KEY BB BE RECORDS . SPANS): RECORDS are the math records
+detected in the blocks BB..BE, SPANS the same as (KIND START END)
+lists, and KEY is `latex-to-svg-frontend--spans-key' then.")
 
 (defun latex-to-svg-frontend--spans-key ()
   "Return what detected spans depend on, besides their blocks.
@@ -1498,15 +1500,17 @@ it.  The options are the ones the scanner reads."
         latex-to-svg-frontend-detect-references
         latex-to-svg-frontend-dollar-guards))
 
-(defun latex-to-svg-frontend--spans-near (beg end)
-  "Return (KIND START END) of the spans in the blank-line blocks of BEG..END.
-The result is kept in `latex-to-svg-frontend--spans-cache' and must
-not be modified.  Font-lock calls this once per chunk of about 500
-characters, and every chunk of one block detects the same spans: in a
-block of 69000 characters, detection took 6 ms per chunk.
+(defun latex-to-svg-frontend--near (beg end)
+  "Return (RECORDS . SPANS) of the math in the blank-line blocks of BEG..END.
+RECORDS are the math records `latex-to-svg-frontend--detect' returns,
+SPANS the same as (KIND START END) lists.  The result is kept in
+`latex-to-svg-frontend--spans-cache' and must not be modified.
+Font-lock calls this once per chunk of about 500 characters, and
+`--handle-cursor' once per command: every call in one block detects
+the same math, and in a block of 69000 characters detection took 6 ms.
 
 When BEG..END is inside the blocks of the cached result, that result
-is returned: it may hold the spans of more blocks, which every caller
+is returned: it may hold the math of more blocks, which every caller
 filters out by position.  This also skips `--block-bounds', whose two
 searches for a blank line cross up to half of a long block."
   (let ((key (latex-to-svg-frontend--spans-key))
@@ -1516,16 +1520,23 @@ searches for a blank line cross up to half of a long block."
         (nthcdr 3 cache)
       (let* ((bb (car (latex-to-svg-frontend--block-bounds beg)))
              (be (cdr (latex-to-svg-frontend--block-bounds end)))
+             (records (latex-to-svg-frontend--detect bb be))
              (spans
               (mapcar (lambda (el)
                         (list (latex-to-svg-frontend--source-kind
                                (latex-to-svg-frontend--math-value el))
                               (latex-to-svg-frontend--math-begin el)
                               (latex-to-svg-frontend--math-end el)))
-                      (latex-to-svg-frontend--detect bb be))))
+                      records))
+             (result (cons records spans)))
         (setq latex-to-svg-frontend--spans-cache
-              (cons key (cons bb (cons be spans))))
-        spans))))
+              (cons key (cons bb (cons be result))))
+        result))))
+
+(defun latex-to-svg-frontend--spans-near (beg end)
+  "Return (KIND START END) of the spans in the blank-line blocks of BEG..END.
+They come from `latex-to-svg-frontend--near' and must not be modified."
+  (cdr (latex-to-svg-frontend--near beg end)))
 
 ;;;; Public functions for other packages
 
