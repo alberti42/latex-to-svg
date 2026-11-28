@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first scroll through a long paragraph or list is faster: font-lock
   looks for the math in the blank-line block once, not once for each
   part of the block it displays. On the same file, displaying the whole
-  of it the first time took 2.46 s, 1.22 s now.
+  of it the first time took 2.46 s, 0.50 s now.
 
 ## [0.25.2] - 2026-11-20
 

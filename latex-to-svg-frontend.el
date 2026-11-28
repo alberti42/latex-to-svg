@@ -1478,15 +1478,15 @@ when `latex-to-svg-frontend-detect-references' is on."
 
 (defvar-local latex-to-svg-frontend--spans-cache nil
   "The last result of `latex-to-svg-frontend--spans-near', or nil.
-A list (KEY . SPANS); KEY is `latex-to-svg-frontend--spans-key' of the
-blocks SPANS were detected in.")
+A list (KEY BB BE . SPANS): SPANS were detected in the blocks BB..BE,
+and KEY is `latex-to-svg-frontend--spans-key' then.")
 
-(defun latex-to-svg-frontend--spans-key (bb be)
-  "Return what the spans detected in BB..BE depend on, besides the text.
+(defun latex-to-svg-frontend--spans-key ()
+  "Return what detected spans depend on, besides their blocks.
 The text is `buffer-chars-modified-tick', which changes with the
 characters and not with text properties, so font-lock does not change
 it.  The options are the ones the scanner reads."
-  (list (buffer-chars-modified-tick) bb be
+  (list (buffer-chars-modified-tick)
         latex-to-svg-frontend-exclude-function
         latex-to-svg-frontend-detect-function
         latex-to-svg-frontend-detect-dollar-inline
@@ -1503,20 +1503,28 @@ it.  The options are the ones the scanner reads."
 The result is kept in `latex-to-svg-frontend--spans-cache' and must
 not be modified.  Font-lock calls this once per chunk of about 500
 characters, and every chunk of one block detects the same spans: in a
-block of 69000 characters, detection took 6 ms per chunk."
-  (let* ((bb (car (latex-to-svg-frontend--block-bounds beg)))
-         (be (cdr (latex-to-svg-frontend--block-bounds end)))
-         (key (latex-to-svg-frontend--spans-key bb be)))
-    (if (equal key (car latex-to-svg-frontend--spans-cache))
-        (cdr latex-to-svg-frontend--spans-cache)
-      (let ((spans
-             (mapcar (lambda (el)
-                       (list (latex-to-svg-frontend--source-kind
-                              (latex-to-svg-frontend--math-value el))
-                             (latex-to-svg-frontend--math-begin el)
-                             (latex-to-svg-frontend--math-end el)))
-                     (latex-to-svg-frontend--detect bb be))))
-        (setq latex-to-svg-frontend--spans-cache (cons key spans))
+block of 69000 characters, detection took 6 ms per chunk.
+
+When BEG..END is inside the blocks of the cached result, that result
+is returned: it may hold the spans of more blocks, which every caller
+filters out by position.  This also skips `--block-bounds', whose two
+searches for a blank line cross up to half of a long block."
+  (let ((key (latex-to-svg-frontend--spans-key))
+        (cache latex-to-svg-frontend--spans-cache))
+    (if (and (equal key (car cache))
+             (<= (nth 1 cache) beg) (<= end (nth 2 cache)))
+        (nthcdr 3 cache)
+      (let* ((bb (car (latex-to-svg-frontend--block-bounds beg)))
+             (be (cdr (latex-to-svg-frontend--block-bounds end)))
+             (spans
+              (mapcar (lambda (el)
+                        (list (latex-to-svg-frontend--source-kind
+                               (latex-to-svg-frontend--math-value el))
+                              (latex-to-svg-frontend--math-begin el)
+                              (latex-to-svg-frontend--math-end el)))
+                      (latex-to-svg-frontend--detect bb be))))
+        (setq latex-to-svg-frontend--spans-cache
+              (cons key (cons bb (cons be spans))))
         spans))))
 
 ;;;; Public functions for other packages
@@ -4252,15 +4260,14 @@ overlays, where an image covers the text and only drawn-over decoration --
 not colour -- matters.)"
   (when (and latex-to-svg-frontend-suppress-emphasis
              latex-to-svg-frontend-emphasis-faces)
-    (let ((spans (mapcar (lambda (el)
-                           (cons (latex-to-svg-frontend--math-begin el)
-                                 (latex-to-svg-frontend--math-end el)))
+    (let ((spans (mapcar (lambda (span) (cons (nth 1 span) (nth 2 span)))
                          ;; From the start of the block around point: a
                          ;; chunk that starts inside an equation still
-                         ;; sees it.
-                         (latex-to-svg-frontend--scan
-                          (car (latex-to-svg-frontend--block-bounds (point)))
-                          limit))))
+                         ;; sees it.  The spans of the block are cached,
+                         ;; so the chunks of a long block do not scan it
+                         ;; again from its start, each a longer stretch.
+                         (latex-to-svg-frontend--spans-near
+                          (point) limit))))
       (when spans
         (let ((p (point))
               (rest spans))
