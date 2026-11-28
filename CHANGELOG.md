@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.3] - 2026-11-28
+
 ### Fixed
 
 - Markdown: Emacs no longer freezes while it displays a file with
@@ -1186,7 +1188,8 @@ Initial release (as the Org-only `org-latex-to-svg`).
 
 - Preview Org LaTeX math as SVG images.
 
-[Unreleased]: https://github.com/alberti42/latex-to-svg/compare/v0.25.2...HEAD
+[Unreleased]: https://github.com/alberti42/latex-to-svg/compare/v0.25.3...HEAD
+[0.25.3]: https://github.com/alberti42/latex-to-svg/compare/v0.25.2...v0.25.3
 [0.25.2]: https://github.com/alberti42/latex-to-svg/compare/v0.25.1...v0.25.2
 [0.25.1]: https://github.com/alberti42/latex-to-svg/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/alberti42/latex-to-svg/compare/v0.24.2...v0.25.0
