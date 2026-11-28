@@ -1717,6 +1717,27 @@ with point not moving."
       (latex-to-svg-frontend--handle-cursor)
       (should (eq (overlay-get ov 'display) 'fake-image)))))
 
+(ert-deftest l2sf-reveal-after-global-post-command ()
+  "The preview is opened after the global `post-command-hook' functions.
+A function value of `latex-to-svg-frontend-reveal' can read a state one
+of them sets, as Evil does when it returns to Insert state after C-o."
+  (l2sf-tests--with-stub
+    (l2sf-tests--md "$a$ after\n"
+      (latex-to-svg-frontend-mode 1)
+      (let* ((insert nil)
+             (set-insert (lambda () (setq insert t)))
+             (ov (car (l2sf-tests--overlays))))
+        (setq-local latex-to-svg-frontend-reveal (lambda (_kind) insert))
+        (goto-char (+ (point-min) 1))
+        (latex-to-svg-frontend--handle-cursor)
+        (should (eq (overlay-get ov 'display) 'fake-image))
+        (unwind-protect
+            (progn
+              (add-hook 'post-command-hook set-insert)
+              (run-hooks 'post-command-hook))
+          (remove-hook 'post-command-hook set-insert))
+        (should (null (overlay-get ov 'display)))))))
+
 (ert-deftest l2sf-reveal-function-stop-renders-edited-preview ()
   "An equation edited while the function is non-nil is rendered again
 when it turns nil, with point still in it."

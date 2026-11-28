@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   math found for font-lock instead of looking through the whole
   blank-line block again. In a block of 98000 characters, the check
   took 7.3 ms, 0.006 ms now.
+- Evil: with `latex-to-svg-frontend-reveal` set to a function that
+  reads Evil's state, such as `(lambda (_kind) (evil-insert-state-p))`,
+  `C-o` followed by a motion that keeps point on a preview now shows
+  its source. The preview stayed closed until the next key, because
+  the check ran before Evil returned to Insert state.
 
 ## [0.25.3] - 2026-11-28
 

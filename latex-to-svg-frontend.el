@@ -4416,8 +4416,11 @@ an option of this package updates the previews on its own (see
                   #'latex-to-svg-frontend--schedule-reconcile nil t)
         (add-hook 'after-change-functions
                   #'latex-to-svg-frontend--schedule-typing nil t)
+        ;; Late, after the global functions too: a function value of
+        ;; `latex-to-svg-frontend-reveal' can read a state one of them
+        ;; sets, as Evil does when it returns to Insert state after C-o.
         (add-hook 'post-command-hook
-                  #'latex-to-svg-frontend--handle-cursor nil t)
+                  #'latex-to-svg-frontend--handle-cursor 90 t)
         (add-hook 'change-major-mode-hook
                   #'latex-to-svg-frontend--before-major-mode-change nil t)
         ;; Another package may have a function on this hook that turns our
