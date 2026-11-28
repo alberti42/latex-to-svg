@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Markdown: Emacs no longer freezes while it displays a file with
+  thousands of inline code spans between two blank lines. For each part
+  of the file it displayed, the Markdown adaptor checked every backtick
+  against every code span found before it: 0.26 s for a file of 98000
+  characters and 3261 backticks, 0.003 s now.
+
 ## [0.25.2] - 2026-11-20
 
 ### Changed

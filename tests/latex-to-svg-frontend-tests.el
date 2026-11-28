@@ -446,6 +446,38 @@ point, and leaves out references and code."
     (l2sf-tests--md "text ~~struck $a$~~ more $b$\n"
       (should (equal (l2sf-tests--md-values) '("$a$" "$b$"))))))
 
+(ert-deftest l2sf-markdown-adaptor-many-inline-spans ()
+  ;; One blank-line block with 6000 inline code spans and a fence holding
+  ;; a stray backtick.  The exclusions are each span, of one and of two
+  ;; backticks, and the fence; the stray backtick pairs with nothing.
+  ;; Checking each backtick against every region found so far took about
+  ;; 2.7 s here; the bound is 1 s.
+  (l2sf-tests--no-treesit
+    (with-temp-buffer
+      (let ((spans '()))
+        (dotimes (i 3000)
+          (when (= i 1500)
+            (insert "```\nstray ` tick $skip$\n```\n"))
+          (insert "- item ")
+          (let ((b (point)))
+            (insert "`code $c$`")
+            (push (cons b (point)) spans))
+          (insert " and $m$ ")
+          (let ((b (point)))
+            (insert "``x`y``")
+            (push (cons b (point)) spans))
+          (insert "\n"))
+        (let* ((fences (latex-to-svg-for-markdown--fence-regions (point-max)))
+               (t0 (float-time))
+               (regions (latex-to-svg-for-markdown--exclusions
+                         (point-min) (point-max)))
+               (elapsed (- (float-time) t0))
+               (by-start (lambda (x y) (< (car x) (car y)))))
+          (should (= (length fences) 1))
+          (should (equal (sort regions by-start)
+                         (sort (append fences spans) by-start)))
+          (should (< elapsed 1.0)))))))
+
 (ert-deftest l2sf-org-adaptor-skips-code-and-comments ()
   ;; The Org adaptor's exclude-function skips #+begin_src blocks and comment
   ;; lines (pure regexp — no grammar needed).
