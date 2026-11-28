@@ -1476,16 +1476,48 @@ when `latex-to-svg-frontend-detect-references' is on."
    ((latex-to-svg-frontend--display-p source) 'display)
    (t 'inline)))
 
+(defvar-local latex-to-svg-frontend--spans-cache nil
+  "The last result of `latex-to-svg-frontend--spans-near', or nil.
+A list (KEY . SPANS); KEY is `latex-to-svg-frontend--spans-key' of the
+blocks SPANS were detected in.")
+
+(defun latex-to-svg-frontend--spans-key (bb be)
+  "Return what the spans detected in BB..BE depend on, besides the text.
+The text is `buffer-chars-modified-tick', which changes with the
+characters and not with text properties, so font-lock does not change
+it.  The options are the ones the scanner reads."
+  (list (buffer-chars-modified-tick) bb be
+        latex-to-svg-frontend-exclude-function
+        latex-to-svg-frontend-detect-function
+        latex-to-svg-frontend-detect-dollar-inline
+        latex-to-svg-frontend-detect-dollar-display
+        latex-to-svg-frontend-detect-bracket-inline
+        latex-to-svg-frontend-detect-bracket-display
+        latex-to-svg-frontend-detect-environments
+        latex-to-svg-frontend-environments
+        latex-to-svg-frontend-detect-references
+        latex-to-svg-frontend-dollar-guards))
+
 (defun latex-to-svg-frontend--spans-near (beg end)
-  "Return (KIND START END) of the spans in the blank-line blocks of BEG..END."
-  (mapcar (lambda (el)
-            (list (latex-to-svg-frontend--source-kind
-                   (latex-to-svg-frontend--math-value el))
-                  (latex-to-svg-frontend--math-begin el)
-                  (latex-to-svg-frontend--math-end el)))
-          (latex-to-svg-frontend--detect
-           (car (latex-to-svg-frontend--block-bounds beg))
-           (cdr (latex-to-svg-frontend--block-bounds end)))))
+  "Return (KIND START END) of the spans in the blank-line blocks of BEG..END.
+The result is kept in `latex-to-svg-frontend--spans-cache' and must
+not be modified.  Font-lock calls this once per chunk of about 500
+characters, and every chunk of one block detects the same spans: in a
+block of 69000 characters, detection took 6 ms per chunk."
+  (let* ((bb (car (latex-to-svg-frontend--block-bounds beg)))
+         (be (cdr (latex-to-svg-frontend--block-bounds end)))
+         (key (latex-to-svg-frontend--spans-key bb be)))
+    (if (equal key (car latex-to-svg-frontend--spans-cache))
+        (cdr latex-to-svg-frontend--spans-cache)
+      (let ((spans
+             (mapcar (lambda (el)
+                       (list (latex-to-svg-frontend--source-kind
+                              (latex-to-svg-frontend--math-value el))
+                             (latex-to-svg-frontend--math-begin el)
+                             (latex-to-svg-frontend--math-end el)))
+                     (latex-to-svg-frontend--detect bb be))))
+        (setq latex-to-svg-frontend--spans-cache (cons key spans))
+        spans))))
 
 ;;;; Public functions for other packages
 

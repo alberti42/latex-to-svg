@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the file it displayed, the Markdown adaptor checked every backtick
   against every code span found before it: 0.26 s for a file of 98000
   characters and 3261 backticks, 0.003 s now.
+- The first scroll through a long paragraph or list is faster: font-lock
+  looks for the math in the blank-line block once, not once for each
+  part of the block it displays. On the same file, displaying the whole
+  of it the first time took 2.46 s, 1.22 s now.
 
 ## [0.25.2] - 2026-11-20
 

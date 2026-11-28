@@ -283,6 +283,36 @@ prefers the span that starts at POS."
       (should (equal (latex-to-svg-frontend-span-at 11) y))
       (should-not (latex-to-svg-frontend-span-at 12)))))
 
+(ert-deftest l2sf-spans-cache ()
+  "`latex-to-svg-frontend-spans' detects a block once until the text
+or a detection option changes."
+  (l2sf-tests--md "a $x$ and $y$ b\nc $z$\n\nd $w$\n"
+    (let ((calls 0))
+      (cl-letf* ((scan (symbol-function 'latex-to-svg-frontend--scan))
+                 ((symbol-function 'latex-to-svg-frontend--scan)
+                  (lambda (beg end) (cl-incf calls) (funcall scan beg end))))
+        (should (equal (latex-to-svg-frontend-spans 1 4) '((inline 3 6))))
+        (should (equal (latex-to-svg-frontend-spans 6 20)
+                       '((inline 11 14) (inline 19 22))))
+        (should (= calls 1))
+        ;; Another block.
+        (should (equal (latex-to-svg-frontend-spans 26 27) '((inline 26 29))))
+        (should (= calls 2))
+        ;; An edit.
+        (goto-char 1)
+        (insert "$v$ ")
+        (should (equal (latex-to-svg-frontend-spans 1 8)
+                       '((inline 1 4) (inline 7 10))))
+        (should (= calls 3))
+        ;; A text property is not an edit.
+        (put-text-property 1 4 'face 'bold)
+        (latex-to-svg-frontend-spans 1 8)
+        (should (= calls 3))
+        ;; A detection option.
+        (let ((latex-to-svg-frontend-detect-dollar-inline nil))
+          (should-not (latex-to-svg-frontend-spans 1 8)))
+        (should (= calls 4))))))
+
 (ert-deftest l2sf-in-math-p ()
   "`latex-to-svg-frontend-in-math-p' takes START < POS < END, defaults to
 point, and leaves out references and code."
